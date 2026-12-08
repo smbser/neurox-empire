@@ -61,35 +61,60 @@ function identify(req,res,next){
   if(!req.player)return res.status(401).json({error:'Unauthorized'});
   next();
 }
-function clean(v){
-  if(!v||typeof v!=='object')return null;
-  const n=(x,max,integer=false)=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max&&(!integer||Number.isInteger(x));
-  if(!n(v.coins,1e100)||!n(v.level,100,true)||v.level<1||!n(v.energy,1000)||!n(v.taps,1e12,true)||!n(v.last,Date.now()+60000)||!n(v.streak,1e9,true)||!n(v.turboUntil,Date.now()+120000))return null;
-  if(!Array.isArray(v.owned)||v.owned.length!==4||!v.owned.every(x=>n(x,100,true)))return null;
-  const dates=['daily','mission','day','chest','turboDay'];
-  if(!dates.every(k=>typeof v[k]==='string'&&/^(?:\d{4}-\d{2}-\d{2})?$/.test(v[k])))return null;
-  const out={};for(const k of ['coins','level','energy','taps','last','streak','turboUntil','owned',...dates])out[k]=v[k];
-  return out;
-}
+// NEUROX_AUTHORITATIVE_V2
+const game=require('./game');
 const get=db.prepare('SELECT state_json,revision FROM game_progress WHERE player_key=?');
 const put=db.prepare('INSERT INTO game_progress(player_key,state_json,revision,updated_at) VALUES(?,?,?,?) ON CONFLICT(player_key) DO UPDATE SET state_json=excluded.state_json,revision=excluded.revision,updated_at=excluded.updated_at');
-app.get('/api/progress',identify,(req,res)=>{
-  const row=get.get(req.player);
-  res.json(row?{state:JSON.parse(row.state_json),revision:row.revision}:{state:null,revision:0});
-});
-const update=db.transaction((id,state,rev)=>{
+db.exec(`CREATE TABLE IF NOT EXISTS game_batches (
+ player_key TEXT NOT NULL, batch_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+ PRIMARY KEY(player_key,batch_id)
+);
+CREATE INDEX IF NOT EXISTS game_batches_time ON game_batches(created_at);
+CREATE TABLE IF NOT EXISTS game_rate (
+ player_key TEXT PRIMARY KEY, tokens REAL NOT NULL, updated_at INTEGER NOT NULL
+);`);
+const seen=db.prepare('SELECT 1 FROM game_batches WHERE player_key=? AND batch_id=?');
+const remember=db.prepare('INSERT INTO game_batches(player_key,batch_id,created_at) VALUES(?,?,?)');
+const prune=db.prepare('DELETE FROM game_batches WHERE created_at<?');
+const getRate=db.prepare('SELECT tokens,updated_at FROM game_rate WHERE player_key=?');
+const putRate=db.prepare('INSERT INTO game_rate(player_key,tokens,updated_at) VALUES(?,?,?) ON CONFLICT(player_key) DO UPDATE SET tokens=excluded.tokens,updated_at=excluded.updated_at');
+let lastPrune=0;
+function load(id,now){
   const old=get.get(id);
-  if((old?.revision||0)!==rev)return null;
-  const next=rev+1;
-  put.run(id,JSON.stringify(state),next,Date.now());
-  return next;
+  const state=old?JSON.parse(old.state_json):game.defaults(now);
+  const offline=game.accrue(state,now);
+  return {state,revision:(old?.revision||0)+1,offline};
+}
+function persist(id,data,now){
+  put.run(id,JSON.stringify(data.state),data.revision,now);
+  return {...data,serverTime:now};
+}
+const readProgress=db.transaction(id=>{
+  const now=Date.now();
+  return persist(id,load(id,now),now);
 });
-app.put('/api/progress',identify,(req,res)=>{
-  const state=clean(req.body?.state),rev=req.body?.revision;
-  if(!state||!Number.isSafeInteger(rev)||rev<0)return res.status(400).json({error:'Invalid progress'});
-  const next=update(req.player,state,rev);
-  if(next===null)return res.status(409).json({error:'Version conflict'});
-  res.json({revision:next});
+const actionProgress=db.transaction((id,batchId,actions)=>{
+  const now=Date.now();
+  const data=load(id,now);
+  if(seen.get(id,batchId))return {...persist(id,data,now),duplicate:true,accepted:0};
+  const prior=getRate.get(id);
+  const rate={tokens:prior?Math.min(15,prior.tokens+Math.max(0,now-prior.updated_at)*0.01):15};
+  let accepted=0;
+  for(const action of actions)if(game.apply(data.state,action,now,rate))accepted++;
+  putRate.run(id,rate.tokens,now);
+  remember.run(id,batchId,now);
+  if(now-lastPrune>3600000){prune.run(now-172800000);lastPrune=now}
+  return {...persist(id,data,now),accepted};
+});
+app.get('/api/progress',identify,(req,res)=>res.json(readProgress(req.player)));
+app.put('/api/progress',identify,(req,res)=>res.status(405).json({error:'Balance is calculated by the server'}));
+app.post('/api/action',identify,(req,res)=>{
+  const {batchId,actions}=req.body||{};
+  if(typeof batchId!=='string'||!/^[a-f0-9]{32}$/.test(batchId)||!Array.isArray(actions)||actions.length<1||actions.length>25||
+    !actions.every(a=>a&&typeof a==='object'&&['tap','upgrade','buy','daily','mission','chest','turbo'].includes(a.type)&&
+      (a.type!=='buy'||(Number.isInteger(a.i)&&a.i>=0&&a.i<4))))
+    return res.status(400).json({error:'Invalid actions'});
+  res.json(actionProgress(req.player,batchId,actions));
 });
 const port=Number(process.env.PORT||3000);
 app.listen(port,'0.0.0.0',()=>console.log('NEUROX SERVER ONLINE '+port));
