@@ -188,7 +188,11 @@ setTimeout(()=>f.remove(),650);
 tg?.HapticFeedback?.impactOccurred("light");
 render();
 }
-$("robot").onclick=tap;
+$("robot").style.touchAction="none";
+$("robot").addEventListener("pointerdown",e=>{
+e.preventDefault();
+tap();
+});
 $("robot").onkeydown=e=>{
 if(e.key==="Enter"||e.key===" "){e.preventDefault();tap();}
 };
