@@ -8,6 +8,13 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   #robot {
+  background-size: cover !important;
+  background-position: center !important;
+}
+#robot svg {
+  display: none !important;
+}
+  #robot {
   transition: transform .08s, box-shadow .08s;
 }
 #robot:active {
@@ -170,6 +177,8 @@ function save(){
 try{localStorage.setItem("neurox_v2",JSON.stringify(s));}catch(e){}
 }
 function render(){
+  $("robot").style.backgroundImage =
+  "url('Rob " + Math.min(s.level, 5) + ".PNG')";
 $("balance").textContent=Math.floor(s.coins).toLocaleString("en-US")+" NX";
 $("level").textContent=s.level;
 $("power").textContent="+"+s.level+" NX";
