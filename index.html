@@ -86,6 +86,39 @@ nav button.active{color:#ffd477}
 @keyframes rise{to{transform:translateY(-100px);opacity:0}}
 .hidden{display:none}
 #notice{color:#ffda86;min-height:20px;font-size:12px}
+@keyframes robotFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+#robot {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-size: contain !important;
+  filter: none !important;
+  -webkit-mask-image: radial-gradient(
+    ellipse 65% 70% at center,
+    black 60%, transparent 100%
+  );
+  animation: robotFloat 3s ease-in-out infinite;
+}
+
+#robot:active {
+  animation: none;
+  transform: scale(0.96);
+  filter: brightness(1.4) !important;
+}
+
+#robot.evolving {
+  animation: evolution 1.2s ease !important;
+  filter: none;
+}
 </style>
 </head>
 <body>
