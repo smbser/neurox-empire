@@ -9,7 +9,7 @@ function poolConfig(){
   if(!password||password.includes('[YOUR-PASSWORD]')||password.includes('[YOUR_DATABASE_PASSWORD]'))throw new Error('Database password missing');
   return {host:u.hostname,port:Number(u.port||5432),user:decodeURIComponent(u.username),password,
     database:decodeURIComponent(u.pathname.slice(1))||'postgres',
-    ssl:{rejectUnauthorized:true,...(process.env.SUPABASE_CA_CERT?{ca:process.env.SUPABASE_CA_CERT.replace(/\\n/g,'\n')}: {})},
+    ssl:{rejectUnauthorized:true,ca:require("node:fs").readFileSync(require("node:path").join(__dirname,"supabase-ca.crt")),...(process.env.SUPABASE_CA_CERT?{ca:process.env.SUPABASE_CA_CERT.replace(/\\n/g,'\n')}: {})},
     max:5,connectionTimeoutMillis:10000,idleTimeoutMillis:30000};
 }
 async function createCloudStore(){
