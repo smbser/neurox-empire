@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>NeuroX Empire</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+margin:0;
+background:radial-gradient(ellipse at 50% 35%,#172c50,#050810 70%);
+color:white;
+font-family:Arial,sans-serif;
+text-align:center;
+min-height:100dvh;
+user-select:none;
+}
+main{max-width:480px;margin:auto;padding:24px 18px}
+h1{font-size:29px;letter-spacing:3px;margin:10px 0;color:#ffcf65}
+.sub{color:#8da3c4;font-size:11px;letter-spacing:4px}
+.stats{display:flex;gap:12px;margin:25px 0}
+.stat{flex:1;background:#111b2b;border:1px solid #30415d;border-radius:15px;padding:14px}
+small{color:#9aaecb}
+strong{display:block;margin-top:7px}
+.balance{font-size:44px;font-weight:900;color:#ffd369;margin:15px 0}
+.robot{
+position:relative;
+width:240px;height:240px;
+border-radius:50%;
+border:3px solid #54baff;
+background:radial-gradient(circle,#1e416a,#080d18);
+box-shadow:0 0 35px #168bff66,inset 0 0 35px #168bff44;
+margin:25px auto;
+cursor:pointer;
+touch-action:manipulation;
+transition:transform .08s;
+display:flex;align-items:center;justify-content:center;
+}
+.robot:active{transform:scale(.94)}
+.robot svg{width:88%;height:88%;pointer-events:none}
+.float{
+position:absolute;color:#ffdc80;font-size:26px;font-weight:bold;
+pointer-events:none;animation:rise .7s forwards;
+}
+@keyframes rise{
+to{transform:translateY(-100px);opacity:0}
+}
+.energy{height:12px;background:#202b3e;border-radius:20px;overflow:hidden;margin:12px 0}
+#bar{height:100%;background:linear-gradient(90deg,#007dff,#68efff);transition:width .15s}
+button.upgrade{
+width:100%;padding:17px;margin-top:22px;
+border:0;border-radius:14px;
+background:linear-gradient(120deg,#ffdf8a,#bc801d);
+color:#171006;font-weight:900;font-size:16px;
+}
+button:disabled{opacity:.45}
+.footer{color:#7f91af;font-size:12px;margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+<div class="sub">THE FUTURE IS YOURS</div>
+<h1>NEUROX EMPIRE</h1>
+<div class="stats">
+<div class="stat"><small>LEVEL</small><strong id="level">1</strong></div>
+<div class="stat"><small>PER TAP</small><strong id="power">+1 NX</strong></div>
+</div>
+<small>YOUR BALANCE</small>
+<div class="balance"><span id="coins">0</span> NX</div>
+<button class="robot" id="robot" aria-label="Tap robot">
+<svg viewBox="0 0 240 240">
+<defs>
+<linearGradient id="metal" x2="1" y2="1">
+<stop stop-color="#aab9d0"/>
+<stop offset=".5" stop-color="#25354e"/>
+<stop offset="1" stop-color="#71849f"/>
+</linearGradient>
+</defs>
+<path d="M25 220L40 170L85 150H155L200 170L215 220Z" fill="url(#metal)" stroke="#d6a743" stroke-width="3"/>
+<path d="M65 35L120 12L175 35L193 85L175 145L120 178L65 145L47 85Z" fill="url(#metal)" stroke="#efbd59" stroke-width="4"/>
+<path d="M62 67L120 50L178 67L165 113L120 135L75 113Z" fill="#060d19"/>
+<path d="M72 78L111 91L105 104L78 96Z" fill="#54e5ff"/>
+<path d="M168 78L129 91L135 104L162 96Z" fill="#54e5ff"/>
+<path d="M95 136L120 149L145 136" fill="none" stroke="#d7a94d" stroke-width="5"/>
+<path d="M120 22L109 50H131Z" fill="#ffcf60"/>
+<circle cx="120" cy="197" r="15" fill="#49dfff" stroke="#d6a743" stroke-width="4"/>
+</svg>
+</button>
+<div>⚡ <span id="energy">1000</span> / 1000</div>
+<div class="energy"><div id="bar"></div></div>
+<button class="upgrade" id="upgrade">UPGRADE</button>
+<div class="footer">TAP • UPGRADE • DOMINATE</div>
+<div class="footer">NEUROX EMPIRE — ALPHA 0.1</div>
+</main>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+let s={coins:0,level:1,energy:1000};
+try{
+const saved=JSON.parse(localStorage.getItem("neurox-v1"));
+if(saved && Number.isFinite(saved.coins) &&
+Number.isFinite(saved.level) &&
+Number.isFinite(saved.energy)){
+s=saved;
+}
+}catch(e){}
+const $=id=>document.getElementById(id);
+function cost(){return s.level*100}
+function power(){return s.level}
+function render(){
+$("coins").textContent=s.coins.toLocaleString("en-US");
+$("level").textContent=s.level;
+$("power").textContent="+"+power()+" NX";
+$("energy").textContent=s.energy;
+$("bar").style.width=(s.energy/10)+"%";
+$("upgrade").textContent="UPGRADE ROBOT — "+cost()+" NX";
+$("upgrade").disabled=s.coins<cost();
+try{localStorage.setItem("neurox-v1",JSON.stringify(s))}catch(e){}
+}
+$("robot").addEventListener("click",()=>{
+if(s.energy<=0)return;
+s.coins+=power();
+s.energy--;
+const f=document.createElement("span");
+f.className="float";
+f.textContent="+"+power();
+$("robot").appendChild(f);
+setTimeout(()=>f.remove(),700);
+tg?.HapticFeedback?.impactOccurred("light");
+render();
+});
+$("upgrade").addEventListener("click",()=>{
+if(s.coins<cost())return;
+s.coins-=cost();
+s.level++;
+render();
+});
+setInterval(()=>{
+if(s.energy<1000){
+s.energy=Math.min(1000,s.energy+3);
+render();
+}
+},1000);
+render();
+</script>
+</body>
+</html>
