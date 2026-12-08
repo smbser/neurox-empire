@@ -1,0 +1,8 @@
+
+/backend/.env
+/backend/.env.*
+/.env
+/.env.*
+/backend/neurox.db*
+/neurox.db*
+/backend/node_modules/
