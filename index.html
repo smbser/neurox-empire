@@ -8,6 +8,15 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   #robot {
+  transition: transform .08s, box-shadow .08s;
+}
+#robot:active {
+  transform: scale(.94);
+  box-shadow: 0 0 45px #00cfff,
+              0 0 80px #007bff;
+  filter: brightness(1.25);
+}
+  #robot {
   background: url('robot.jpg') center/cover no-repeat;
 }
 #robot svg {
