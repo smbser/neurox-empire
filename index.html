@@ -31,7 +31,7 @@ let s={...defaults};try{Object.assign(s,JSON.parse(localStorage.getItem(localKey
   if(img.decode)img.decode().catch(()=>{});
   return img;
 });
-let shown=0;function render(){const image=Math.min(s.level,5);if(shown!==image){$('art').style.backgroundImage=`url('Rob ${image}.PNG')`;shown=image}$('balance').textContent=fmt(s.coins)+' NX';$('level').textContent=s.level;$('rank').textContent=['RECRUIT','SENTINEL','VANGUARD','COMMANDER','EMPEROR'][Math.min(s.level,5)-1]+'  /  MK '+String(s.level).padStart(2,'0');$('power').textContent='+'+s.level*mult()+' NX';$('income').textContent=fmt(base()*mult())+' NX';$('energy').textContent=Math.floor(s.energy)+' / 1000';$('bar').style.width=s.energy/10+'%';for(const id of ['upgrade','boostUpgrade']){$(id).textContent=s.level>=100?'MAX LEVEL':'UPGRADE — '+fmt(cost())+' NX';$(id).disabled=s.level>=100||s.coins<cost()}defs.forEach((d,i)=>{$('rate'+i).textContent='+'+fmt(d[3]*s.owned[i])+' NX/hour · next +'+fmt(d[3]);$('owned'+i).textContent='Level '+s.owned[i];$('buy'+i).textContent=s.owned[i]>=100?'MAX LEVEL':'UPGRADE — '+fmt(price(i))+' NX';$('buy'+i).disabled=s.owned[i]>=100||s.coins<price(i)});$('daily').disabled=s.daily===day();$('daily').textContent=s.daily===day()?'CLAIMED · STREAK '+s.streak:'CLAIM DAILY REWARD';$('missionProgress').textContent=Math.min(s.taps,100)+' / 100';$('mission').disabled=s.taps<100||s.mission===day();$('mission').textContent=s.mission===day()?'COMPLETED':'CLAIM 150 NX';$('chest').disabled=s.chest===day();$('chest').textContent=s.chest===day()?'OPENED TODAY':'OPEN FREE CHEST';$('turbo').disabled=s.turboDay===day()||mult()>1;$('turbo').textContent=mult()>1?'TURBO ×3 · '+Math.ceil((s.turboUntil-gameNow())/1000)+'s':s.turboDay===day()?'TURBO USED TODAY':'FREE TURBO ×3 — 60s';save()}
+let shown=0;function render(){const image=Math.min(s.level,5);if(shown!==image){$('art').style.backgroundImage=`url('Rob ${image}.PNG')`;shown=image}renderTapPreview();$('level').textContent=s.level;$('rank').textContent=['RECRUIT','SENTINEL','VANGUARD','COMMANDER','EMPEROR'][Math.min(s.level,5)-1]+'  /  MK '+String(s.level).padStart(2,'0');$('power').textContent='+'+s.level*mult()+' NX';$('income').textContent=fmt(base()*mult())+' NX';for(const id of ['upgrade','boostUpgrade']){$(id).textContent=s.level>=100?'MAX LEVEL':'UPGRADE — '+fmt(cost())+' NX';$(id).disabled=s.level>=100||s.coins<cost()}defs.forEach((d,i)=>{$('rate'+i).textContent='+'+fmt(d[3]*s.owned[i])+' NX/hour · next +'+fmt(d[3]);$('owned'+i).textContent='Level '+s.owned[i];$('buy'+i).textContent=s.owned[i]>=100?'MAX LEVEL':'UPGRADE — '+fmt(price(i))+' NX';$('buy'+i).disabled=s.owned[i]>=100||s.coins<price(i)});$('daily').disabled=s.daily===day();$('daily').textContent=s.daily===day()?'CLAIMED · STREAK '+s.streak:'CLAIM DAILY REWARD';$('mission').disabled=s.taps<100||s.mission===day();$('mission').textContent=s.mission===day()?'COMPLETED':'CLAIM 150 NX';$('chest').disabled=s.chest===day();$('chest').textContent=s.chest===day()?'OPENED TODAY':'OPEN FREE CHEST';$('turbo').disabled=s.turboDay===day()||mult()>1;$('turbo').textContent=mult()>1?'TURBO ×3 · '+Math.ceil((s.turboUntil-gameNow())/1000)+'s':s.turboDay===day()?'TURBO USED TODAY':'FREE TURBO ×3 — 60s';save()}
 let comboCount=0,lastHit=0,hitTimer;function liveHit(){const now=Date.now();comboCount=now-lastHit<750?comboCount+1:1;lastHit=now;const r=$('robot');$('combo').textContent=comboCount>=3?'COMBO ×'+comboCount:'';r.classList.add('hit');clearTimeout(hitTimer);hitTimer=setTimeout(()=>{r.classList.remove('hit');$('combo').textContent=''},800);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<7;i++){const p=document.createElement('i');p.className='spark';p.style.left=(45+Math.random()*10)+'%';p.style.top=(30+Math.random()*35)+'%';p.style.setProperty('--dx',(Math.random()*200-100)+'px');p.style.setProperty('--dy',(Math.random()*200-100)+'px');r.appendChild(p);setTimeout(()=>p.remove(),600)}}
 function tap(){if(routeAction({type:'tap'}))return;accrue();if(s.energy<1)return;s.energy--;liveHit();const n=s.level*mult();s.coins+=n;s.taps++;const f=document.createElement('div');f.className='pop';f.textContent='+'+n;f.style.left=(35+Math.random()*25)+'%';f.style.top='40%';$('robot').appendChild(f);setTimeout(()=>f.remove(),650);tg?.HapticFeedback?.impactOccurred('light');render()}$('robot').addEventListener('pointerdown',e=>{e.preventDefault();tap()});$('robot').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap()}};let animationTimer;function upgrade(){if(routeAction({type:'upgrade'}))return;accrue();if(s.level>=100||s.coins<cost())return;s.coins-=cost();s.level++;render();$('robot').classList.remove('evolving');void $('robot').offsetWidth;$('robot').classList.add('evolving');clearTimeout(animationTimer);animationTimer=setTimeout(()=>$('robot').classList.remove('evolving'),1200)}$('upgrade').onclick=$('boostUpgrade').onclick=upgrade;$('daily').onclick=()=>{if(routeAction({type:'daily'}))return;accrue();if(s.daily===day())return;const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);s.streak=s.daily===yesterday?s.streak+1:1;const reward=250+50*Math.min(6,s.streak-1);s.coins+=reward;s.daily=day();notice('Daily reward +'+reward+' NX');render()};$('mission').onclick=()=>{if(routeAction({type:'mission'}))return;accrue();if(s.taps<100||s.mission===day())return;s.coins+=150;s.mission=day();render()};$('chest').onclick=()=>{if(routeAction({type:'chest'}))return;accrue();if(s.chest===day())return;const n=100+Math.floor(Math.random()*401);s.coins+=n;s.chest=day();notice('Chest reward +'+n+' NX');render()};$('turbo').onclick=()=>{if(routeAction({type:'turbo'}))return;accrue();if(s.turboDay===day()||mult()>1)return;s.turboDay=day();s.turboUntil=Date.now()+60000;render()};$('share').onclick=()=>{const url='https://t.me/share/url?url='+encodeURIComponent('https://t.me/NeuroXEmpireBot')+'&text='+encodeURIComponent('Join NeuroX Empire!');if(tg?.initData)tg.openTelegramLink(url);else window.open(url,'_blank')};document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('main section').forEach(p=>p.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');window.scrollTo(0,0)});/* NEUROX_AUTHORITATIVE_V2 */
 const cloudStatus=document.createElement('small');
@@ -54,12 +54,38 @@ async function api(route,method='GET',data){
   if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}
   return r.json();
 }
+
+// NEUROX_TAP_PREVIEW_V1
+function tapPreview(){
+  let count=0;
+  if(mode==='online'){
+    for(const a of [...(inFlight?.actions||[]),...pending]){
+      if(a.type!=='tap')break;
+      count++;
+    }
+  }
+  count=Math.min(count,Math.floor(s.energy));
+  return {
+    count,
+    coins:s.coins+count*s.level*mult(),
+    energy:Math.max(0,s.energy-count)
+  };
+}
+function renderTapPreview(){
+  const v=tapPreview();
+  $('balance').textContent=fmt(v.coins)+' NX';
+  $('energy').textContent=Math.floor(v.energy)+' / 1000';
+  $('bar').style.width=v.energy/10+'%';
+  $('missionProgress').textContent=Math.min(s.taps+v.count,100)+' / 100';
+}
 function routeAction(action){
   if(mode==='local')return false;
   if(mode!=='online'){setCloud('Connecting to server…');return true}
   if(pending.length>=50){setCloud('Waiting for server…');return true}
+  if(action.type==='tap'&&tapPreview().energy<1)return true;
   pending.push(action);
   if(action.type==='tap'){
+    renderTapPreview();
     liveHit();
     const f=document.createElement('div');f.className='pop';f.textContent='+'+(s.level*mult());f.style.left=(35+Math.random()*25)+'%';f.style.top='40%';$('robot').appendChild(f);setTimeout(()=>f.remove(),650);
     try{tg?.HapticFeedback?.impactOccurred('light')}catch{}
@@ -83,12 +109,14 @@ async function poll(){
   busy=true;
   try{
     if(mode==='online'&&(inFlight||pending.length)){
-      if(!inFlight)inFlight={batchId:randomKey(16),actions:pending.splice(0,25)};
+      if(!inFlight)inFlight={batchId:randomKey(16),actions:pending.splice(0,10)};
       const data=await api('action','POST',inFlight);
-      applyResponse(data);
-      if(!data.duplicate&&data.accepted<inFlight.actions.length)setCloud('☁ Saved · some actions not accepted');
-      else setCloud('☁ Server saved');
+      if(!data.state||!Number.isFinite(data.serverTime))throw new Error('Invalid server response');
+      const sent=inFlight;
       inFlight=null;
+      applyResponse(data);
+      if(!data.duplicate&&data.accepted<sent.actions.length)setCloud('☁ Saved · some actions not accepted');
+      else setCloud(pending.length?'☁ Saving actions…':'☁ Server saved');
     }else if(mode!=='online'||Date.now()-lastRead>=4000){
       const data=await api('progress');
       mode='online';applyResponse(data);lastRead=Date.now();
